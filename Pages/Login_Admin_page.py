@@ -18,7 +18,7 @@ class Login_Admin_page(BasePage):
 
     def login(self, username, password):
         self.wait_for_page_load()
-        self.accept_cookies()  # yaha add karo
+        self.accept_cookies()
 
         self.do_send_keys("Username", username)
         self.do_send_keys("Password", password)

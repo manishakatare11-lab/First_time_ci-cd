@@ -1,0 +1,59 @@
+{
+  "Manage_interview_guide": {
+    "name": "Manage_interview_guide",
+    "element_type": "div",
+    "find_by": "xpath",
+    "identifier": "//span[contains(text(),'Manage interview guides')]"
+  },
+  "Create_interview_guide": {
+    "name": "Create_interview_guide",
+    "element_type": "div",
+    "find_by": "xpath",
+    "identifier": "//span[contains(text(),'Create interview guide')]"
+  },
+  "Interview_guide_name": {
+    "name": "Interview_guide_name",
+    "element_type": "div",
+    "find_by": "xpath",
+    "identifier": "//input[@placeholder='e.g. Product Manager']"
+  },
+  "Interview_Job_family": {
+    "name": "Interview_Job_family",
+    "element_type": "input",
+    "find_by": "xpath",
+    "identifier": "//input[@id='jobFamily']"
+  },
+  "jobType": {
+    "name": "jobType",
+    "element_type": "li",
+    "find_by": "xpath",
+    "identifier": "//li[contains(@class,'li-items')]"
+},
+  "UserRole": {
+    "name": "UserRole",
+    "element_type": "input",
+    "find_by": "xpath",
+    "identifier": "//input[@id='jobRole']"
+  },
+  "RoleType": {
+    "name": "RoleType",
+    "element_type": "li",
+    "find_by": "xpath",
+    "identifier": "//li[@class='li-items ng-star-inserted']"
+  },
+  "JobLevel": {
+    "name": "JobLevel",
+    "element_type": "div",
+    "find_by": "xpath",
+    "identifier": "//div[@class='app-dropdown-multiselect igb-dropDown valid-border']"
+  },
+  "JobLevel_item": {
+    "name": "JobLevel_item",
+    "element_type": "div",
+    "find_by": "id",
+    "identifier": "mat-select-13"
+  }
+
+}
+
+

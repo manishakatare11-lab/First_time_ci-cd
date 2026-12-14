@@ -1,0 +1,6 @@
+/* Small, safe visual polish for the original pytest-html report. */
+body{font-family:Segoe UI,Arial,sans-serif;background:#f5f7fb;color:#1b263b}
+#title{color:#172b4d;font-weight:700}
+#environment,#results-table{border-radius:8px;overflow:hidden}
+#results-table th{background:#eaf0ff;color:#243b70}
+#results-table td{padding:10px}

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Automation Execution Dashboard</title>
+<link rel="stylesheet" href="../../report_assets/dashboard.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+<script id="report-data" type="application/json">__REPORT_DATA__</script>
+<header class="topbar">
+  <div><div class="eyebrow">QUALITY ENGINEERING · AUTOMATION</div><h1 id="projectTitle">Automation Execution Dashboard</h1><p id="runMeta">Selenium · Pytest · Page Object Model</p></div>
+  <div class="actions">
+    <button class="btn secondary" id="exportExcel">Export Excel</button>
+    <button class="btn primary" onclick="window.print()">Export PDF</button>
+  </div>
+</header>
+<main class="container">
+  <section class="intro"><div><h2>Execution overview</h2><p>Test run health, module performance and failure diagnostics.</p></div><div class="run-chip" id="runChip"></div></section>
+  <section class="kpis" id="kpis">
+    <article class="kpi"><span>Total result rows</span><strong id="totalCount">0</strong><small>Includes setup/call/teardown outcomes</small></article>
+    <article class="kpi"><span>Passed</span><strong class="green" id="passedCount">0</strong><small>Successful result rows</small></article>
+    <article class="kpi"><span>Failed</span><strong class="red" id="failedCount">0</strong><small>Assertion / execution failures</small></article>
+    <article class="kpi"><span>Errors</span><strong class="amber" id="errorCount">0</strong><small>Setup / teardown / framework errors</small></article>
+    <article class="kpi"><span>Pass rate</span><strong id="passRate">0%</strong><small>Passed ÷ all result rows</small></article>
+    <article class="kpi"><span>Collected test groups</span><strong id="collectedCount">0</strong><small>pytest-html test groups</small></article>
+  </section>
+  <section class="charts">
+    <article class="panel"><div class="panel-head"><h3>Result distribution</h3><span>All result rows</span></div><div class="chart-wrap"><canvas id="statusChart"></canvas></div></article>
+    <article class="panel"><div class="panel-head"><h3>Module-wise execution</h3><span>Passed / Failed / Error</span></div><div class="chart-wrap"><canvas id="moduleChart"></canvas></div></article>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h3>Test execution details</h3><p class="muted">Search by test, file, status or error text.</p></div><span id="visibleCount" class="count-pill"></span></div>
+    <div class="filters">
+      <input id="searchInput" type="search" placeholder="Search test name, module or error...">
+      <select id="statusFilter"><option value="">All statuses</option><option>Passed</option><option>Failed</option><option>Error</option><option>Skipped</option></select>
+      <select id="moduleFilter"><option value="">All modules</option></select>
+      <button class="btn secondary" id="clearFilters">Clear filters</button>
+    </div>
+    <div class="table-scroll"><table><thead><tr><th>Status</th><th>Test / phase</th><th>Module</th><th>Duration</th><th>Diagnostics</th></tr></thead><tbody id="resultsBody"></tbody></table></div>
+  </section>
+  <footer>Generated from pytest-html · Original report: <span id="sourceName"></span></footer>
+</main>
+<script src="../../report_assets/dashboard.js"></script>
+</body></html>

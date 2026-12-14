@@ -1,11 +1,9 @@
 import logging
-import random
-import string
 import time
 
 from Pages.Schedule_interview import ScheduleInterview
-from Pages.interview import Contact
-from Test_cases.conftest import setup
+from Pages.interview import Interviews
+
 
 
 class Test_Schedule_Interview:
@@ -14,12 +12,13 @@ class Test_Schedule_Interview:
         logging.info("Test Schedule_Interview")
         driver =  login_setup
 
-        contact = Contact(driver)
+        contact = Interviews(driver)
         contact.click_interview()
+        contact.config_schedule()
         contact.wait_for_page_load()
 
         schedule = ScheduleInterview(driver)
-        schedule.add_details("IGB", 2)
+        schedule.add_details()
         time.sleep(5)
         #random_text = ''.join(random.choices(string.ascii_letters + string.digits, k=5))
 

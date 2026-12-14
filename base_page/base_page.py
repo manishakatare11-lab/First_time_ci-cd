@@ -1,208 +1,306 @@
-import os.path
+
+import os
 import time
 from pathlib import Path
-import openpyxl
-from selenium.common import NoSuchElementException
+
+from openpyxl import Workbook, load_workbook
+from selenium.webdriver import ActionChains, Keys
+
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.wait import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
-from utilities.jsonutil import read_json
-from openpyxl import Workbook, load_workbook
+from selenium.common.exceptions import (
+    TimeoutException,
+    NoSuchElementException,
+    StaleElementReferenceException
+)
 
+from utilities.jsonutil import read_json
 
 
 class BasePage:
 
     def __init__(self, driver, json_path):
+
         self.driver = driver
         self.locators = read_json(json_path)
+
+        self.wait = WebDriverWait(driver, 20)
+
+        self.project_root = Path(__file__).resolve().parent.parent
+        self.excel_file = self.project_root / "utilities" / "details.xlsx"
+
         print("Current Directory =", os.getcwd())
+        print("Excel Path =", self.excel_file)
 
-        print("Excel Path =", os.path.abspath("../utilities/details.xlsx"))
-        BASE_DIR = Path(__file__).resolve().parent.parent
+    # ---------------- DRIVER ----------------
 
-        EXCEL_FILE = BASE_DIR / "utilities" / "details.xlsx"
+    def get_driver(self):
+        return self.driver
+
+    # ---------------- LOCATORS ----------------
 
     def get_by(self, locator_type):
+
         locator_type = locator_type.lower()
 
-        if locator_type == "id":
-            return By.ID
-        elif locator_type == "name":
-            return By.NAME
-        elif locator_type == "xpath":
-            return By.XPATH
-        elif locator_type == "css":
-            return By.CSS_SELECTOR
-        elif locator_type == "class":
-            return By.CLASS_NAME
-        elif locator_type == "linktext":
-            return By.LINK_TEXT
-        elif locator_type == "partiallinktext":
-            return By.PARTIAL_LINK_TEXT
-        else:
+        locator_map = {
+            "id": By.ID,
+            "name": By.NAME,
+            "xpath": By.XPATH,
+            "css": By.CSS_SELECTOR,
+            "class": By.CLASS_NAME,
+            "linktext": By.LINK_TEXT,
+            "partiallinktext": By.PARTIAL_LINK_TEXT
+        }
+
+        if locator_type not in locator_map:
             raise Exception(f"Locator type not supported: {locator_type}")
 
-    def get_element(self, element_name, timeout=20):
+        return locator_map[locator_type]
+
+    def get_locator(self, element_name):
+
         element = self.locators.get(element_name)
 
         if element is None:
-            raise Exception(f"Element '{element_name}' not found in locators")
+            raise Exception(
+                f"Element '{element_name}' not found in JSON"
+            )
 
         by = self.get_by(element["find_by"])
         value = element["identifier"]
 
+        return by, value
+
+    def get_element(self, element_name, timeout=20):
+
+        locator = self.get_locator(element_name)
+
         return WebDriverWait(self.driver, timeout).until(
-            EC.visibility_of_element_located((by, value))
+            EC.visibility_of_element_located(locator)
         )
 
-    def do_send_keys(self, element_name, text):
-        element = self.locators.get(element_name)
+    def get_elements(self, element_name, timeout=20):
 
-        if element is None:
-            raise Exception(f"Element '{element_name}' not found in locators")
+        locator = self.get_locator(element_name)
 
-        by = self.get_by(element["find_by"])
-        locator = element["identifier"]
-
-        element = WebDriverWait(self.driver, 20).until(
-            EC.visibility_of_element_located((by, locator))
+        return WebDriverWait(self.driver, timeout).until(
+            EC.presence_of_all_elements_located(locator)
         )
+
+    # ---------------- CLICK ----------------
+
+    def do_click(self, element_name, timeout=20):
+
+        locator = self.get_locator(element_name)
+
+        WebDriverWait(self.driver, timeout).until(
+            EC.element_to_be_clickable(locator)
+        ).click()
+
+    # ---------------- SEND KEYS ----------------
+
+    def do_send_keys(self, element_name, text, timeout=20):
+
+        element = self.get_element(element_name, timeout)
 
         element.clear()
-        element.click()
         element.send_keys(text)
 
-    def do_click(self, element_name):
-        element = self.locators.get(element_name)
-
-        by = self.get_by(element["find_by"])
-        locator = element["identifier"]
-
-        WebDriverWait(self.driver, 20).until(
-            EC.element_to_be_clickable((by, locator))
-        ).click()
+    # ---------------- GET TEXT ----------------
 
     def get_text(self, element_name):
+
         return self.get_element(element_name).text
 
+    # ---------------- DRIVER WAITS ----------------
+
     def wait_for_page_load(self, timeout=30):
+
         WebDriverWait(self.driver, timeout).until(
-            lambda driver: driver.execute_script("return document.readyState") == "complete"
+            lambda driver:
+            driver.execute_script("return document.readyState") == "complete"
         )
 
-    def do_select_DD(self, dropdown_name, index):
+    def wait_for_element(self, element_name, timeout=20):
 
-        element = self.locators.get(dropdown_name)
+        return self.get_element(element_name, timeout)
 
-        if element is None:
-            raise Exception(f"Element '{dropdown_name}' not found in locators")
+    def wait_for_clickable(self, element_name, timeout=20):
 
-        by = self.get_by(element["find_by"])
-        locator = element["identifier"]
+        locator = self.get_locator(element_name)
 
-        # Open dropdown
-        WebDriverWait(self.driver, 20).until(
-            EC.element_to_be_clickable((by, locator))
-        ).click()
+        return WebDriverWait(self.driver, timeout).until(
+            EC.element_to_be_clickable(locator)
+        )
 
-        # Select option
+    # ---------------- DROPDOWN ----------------
 
-        option_xpath = f"(//a[@class='option'])[{index}]"
+    def do_select_DD(self, dropdown_name, index, timeout=20):
 
-        WebDriverWait(self.driver, 20).until(
-            EC.element_to_be_clickable((By.XPATH, option_xpath))
-        ).click()
+        self.do_click(dropdown_name, timeout)
 
-    def scroll_down_until_element(self, locator, max_scroll=10):
+        option_locator = (By.XPATH, "//li[contains(@class,'li-items')]")
 
-        for i in range(max_scroll):
+        def get_visible_options(driver):
 
-            try:
-                element = self.driver.find_element(*locator)
+            return [
+                option for option in driver.find_elements(*option_locator)
+                if option.is_displayed()
+            ]
 
-                if element.is_displayed():
-                    return element
+        WebDriverWait(self.driver, timeout).until(
+            lambda driver: len(get_visible_options(driver)) > index
+        )
 
-            except:
-                pass
+        options = get_visible_options(self.driver)
 
-            self.driver.execute_script("window.scrollBy(0,500);")
-            time.sleep(1)
+        self.driver.execute_script(
+            "arguments[0].scrollIntoView({block: 'center'});",
+            options[index]
+        )
+
+        options[index].click()
+
+    # ---------------- SCROLL ----------------
+    def scroll(self, direction="down", pixels=500):
+
+        if direction == "down":
+            self.driver.execute_script(
+                "window.scrollBy(0, arguments[0]);", pixels
+            )
+
+        elif direction == "up":
+            self.driver.execute_script(
+                "window.scrollBy(0, -arguments[0]);", pixels
+            )
+
+        elif direction == "bottom":
+            self.driver.execute_script(
+                "window.scrollTo(0, document.body.scrollHeight);"
+            )
+
+        elif direction == "top":
+            self.driver.execute_script(
+                "window.scrollTo(0, 0);"
+            )
+
+    # ---------------- VISIBILITY ----------------
 
     def is_element_visible(self, element_name, timeout=5):
-        """
-        Check whether element is visible or not
-        """
 
         try:
-            element = self.locators.get(element_name)
-
-            if element is None:
-                raise Exception(f"Element '{element_name}' not found in locators")
-
-            by = self.get_by(element["find_by"])
-            locator = element["identifier"]
-
-            WebDriverWait(self.driver, timeout).until(
-                EC.visibility_of_element_located((by, locator))
-            )
-
+            self.get_element(element_name, timeout)
             return True
 
-        except:
+        except (TimeoutException, NoSuchElementException):
             return False
 
-    def Save_details(self, candidate_name, candidate_email,
-                     common_login_url,
-                     file_path="utilities/details.xlsx"):
-
-        # Check file exists or not
-        if os.path.exists(file_path):
-            workbook = openpyxl.load_workbook(file_path)
-            sheet = workbook.active
-
-        else:
-            workbook = Workbook()
-            sheet = workbook.active
-
-            # Header row
-            sheet.append([
-                "Candidate Name",
-                "Candidate Email",
-                "Common Login URL"
-            ])
-
-        # Add data row
-        sheet.append([
-            candidate_name,
-            candidate_email,
-            common_login_url
-        ])
-
-        workbook.save(file_path)
-
-        print(f"{candidate_name} | {candidate_email} | {common_login_url} saved")
-
-    def read_excel(self):
-        workbook = openpyxl.load_workbook("utilities/details.xlsx")
-        sheet = workbook.active
-
-        data =[]
-        for row in range(2, sheet.max_row + 1):
-            candidate_name = sheet.cell(row=row, column=1).value
-            candidate_email = sheet.cell(row=row, column=2).value
-            common_login_url = sheet.cell(row=row, column=3).value
-            data.append((candidate_name, candidate_email, common_login_url))
-
-        return data
+    # ---------------- COOKIES ----------------
 
     def accept_cookies(self):
+
         try:
-            wait = WebDriverWait(self.driver, 10)
-            ok_button = wait.until(
-                EC.element_to_be_clickable((By.ID, "CybotCookiebotDialogBodyLevelButtonAccept"))
+            button = WebDriverWait(self.driver, 10).until(
+                EC.element_to_be_clickable(
+                    (
+                        By.XPATH,
+                        "//*[self::button or self::a]"
+                        "[normalize-space(.)='OK']"
+                    )
+                )
             )
-            ok_button.click()
-        except:
-            pass
+
+            button.click()
+            print("Cookies accepted")
+
+        except TimeoutException:
+            print("Cookie popup not found")
+
+    # ---------------- EXCEL SAVE ----------------
+
+    def Save_details(
+        self,
+        candidate_name,
+        candidate_email,
+        common_login_url
+    ):
+
+        file_path = self.excel_file
+
+        file_path.parent.mkdir(parents=True, exist_ok=True)
+
+        try:
+
+            if file_path.exists():
+                workbook = load_workbook(file_path)
+                sheet = workbook.active
+
+            else:
+                workbook = Workbook()
+                sheet = workbook.active
+                sheet.title = "Interview Details"
+
+            if sheet.max_row == 1 and sheet["A1"].value is None:
+
+                sheet.append([
+                    "Candidate Name",
+                    "Candidate Email",
+                    "Common Login URL"
+                ])
+
+            sheet.append([
+                candidate_name,
+                candidate_email,
+                common_login_url
+            ])
+
+            workbook.save(file_path)
+            workbook.close()
+
+            print("Excel saved successfully:", file_path)
+
+        except Exception as e:
+
+            print(
+                f"Excel save failed: {type(e).__name__}: {e}"
+            )
+            raise
+
+    # ---------------- EXCEL READ ----------------
+
+    def read_excel(self):
+
+        file_path = self.excel_file
+
+        if not file_path.exists():
+            print("Excel file not found:", file_path)
+            return []
+
+        workbook = load_workbook(file_path, read_only=True)
+
+        try:
+
+            sheet = workbook.active
+
+            data = []
+
+            for row in sheet.iter_rows(
+                min_row=2,
+                max_col=3,
+                values_only=True
+            ):
+
+                candidate_name, candidate_email, common_login_url = row
+
+                data.append((
+                    candidate_name,
+                    candidate_email,
+                    common_login_url
+                ))
+
+            return data
+
+        finally:
+            workbook.close()

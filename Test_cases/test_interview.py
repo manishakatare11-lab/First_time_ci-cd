@@ -1,15 +1,16 @@
 import time
 
-from Pages.interview import Contact
+from Pages.interview import Interviews
 
 
-class Test_Contact_Customer:
+class Test_Interviews:
 
-    def test_contact_page(self, login_setup):
+    def test_click_interview_page(self, login_setup):
         driver = login_setup
-        contact = Contact(driver)
-        contact.click_interview()
-        contact.wait_for_page_load()
+        interview = Interviews(driver)
+        interview.click_interview()
+        interview.config_schedule()
+        interview.wait_for_page_load()
         time.sleep(5)
         print("click interview")
 

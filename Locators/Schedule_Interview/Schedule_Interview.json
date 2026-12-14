@@ -1,10 +1,23 @@
 {
   "IGB": {
     "name": "IGB",
-    "element_type": "button",
+    "element_type": "div",
     "find_by": "xpath",
-    "identifier": "//button[contains(text(),'Search and select interview guide or configuration')]"
+    "identifier": "//div[@options='configurationList']"
   },
+  "Search_IGB": {
+    "name": "Search_IGB",
+    "element_type": "input",
+    "find_by": "xpath",
+    "identifier": "//input[@placeholder='Search...']"
+  },
+  "IGB_name": {
+    "name": "IGB_name",
+    "element_type": "span",
+    "find_by": "xpath",
+    "identifier": "//span[text()='test manisha_31']"
+  },
+
   "Title": {
     "name": "Title",
     "element_type": "text",
