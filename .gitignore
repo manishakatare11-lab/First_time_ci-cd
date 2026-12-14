@@ -18,3 +18,9 @@ Reports/
 .env
 .env.*
 
+config.ini
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+
