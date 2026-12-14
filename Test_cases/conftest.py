@@ -1,12 +1,13 @@
-import base64
 
-import pytest
-import logging
 import os
+import re
+import logging
+from pathlib import Path
 from datetime import datetime
 
+import pytest
 import pytest_html
-from pytest_html import extras
+
 from selenium import webdriver
 from selenium.common.exceptions import TimeoutException
 
@@ -15,7 +16,23 @@ from utilities.read_properties import Read_Config
 from pytest_metadata.plugin import metadata_key
 
 
+# ----------------------------------------------------------
+# PROJECT CONFIGURATION
+# ----------------------------------------------------------
+
+PROJECT_ROOT = Path(__file__).resolve().parent
+
+SCREENSHOT_DIR = PROJECT_ROOT / "Reports" / "Screenshots"
+
+pytest_plugins = ("reporting.pytest_plugin",)
+
+
+# ----------------------------------------------------------
+# BROWSER OPTIONS
+# ----------------------------------------------------------
+
 def pytest_addoption(parser):
+
     parser.addoption(
         "--my-browser",
         action="store",
@@ -23,12 +40,16 @@ def pytest_addoption(parser):
         help="Browser selection: chrome, firefox, edge"
     )
 
-pytest_plugins = ("reporting.pytest_plugin",)
 
 @pytest.fixture(scope="session")
 def browser_type(request):
+
     return request.config.getoption("--my-browser").lower()
 
+
+# ----------------------------------------------------------
+# DRIVER SETUP
+# ----------------------------------------------------------
 
 @pytest.fixture(scope="session")
 def setup(browser_type):
@@ -37,31 +58,76 @@ def setup(browser_type):
 
     logging.info(f"Launching {browser_type} browser")
 
-    if browser_type == "chrome":
-        driver = webdriver.Chrome()
+    driver = None
 
-    elif browser_type == "firefox":
-        driver = webdriver.Firefox()
+    try:
 
-    elif browser_type == "edge":
-        driver = webdriver.Edge()
+        if browser_type == "chrome":
 
-    else:
-        raise ValueError(
-            f"Unsupported browser: {browser_type}"
-        )
+            options = webdriver.ChromeOptions()
 
-    driver.maximize_window()
-    driver.implicitly_wait(5)
+            # GitHub Actions CI configuration
+            if os.getenv("GITHUB_ACTIONS") == "true":
 
-    print("Browser Session ID:", driver.session_id)
+                options.add_argument("--headless=new")
+                options.add_argument("--no-sandbox")
+                options.add_argument("--disable-dev-shm-usage")
+                options.add_argument("--window-size=1920,1080")
 
-    yield driver
+            else:
 
-    print("\n========== CLOSING BROWSER ==========")
+                # Local PyCharm execution
+                options.add_argument("--start-maximized")
 
-    driver.quit()
+            driver = webdriver.Chrome(options=options)
 
+        elif browser_type == "firefox":
+
+            options = webdriver.FirefoxOptions()
+
+            if os.getenv("GITHUB_ACTIONS") == "true":
+                options.add_argument("-headless")
+
+            driver = webdriver.Firefox(options=options)
+
+        elif browser_type == "edge":
+
+            options = webdriver.EdgeOptions()
+
+            if os.getenv("GITHUB_ACTIONS") == "true":
+                options.add_argument("--headless=new")
+                options.add_argument("--no-sandbox")
+                options.add_argument("--disable-dev-shm-usage")
+                options.add_argument("--window-size=1920,1080")
+
+            driver = webdriver.Edge(options=options)
+
+        else:
+
+            raise ValueError(
+                f"Unsupported browser: {browser_type}"
+            )
+
+        driver.implicitly_wait(5)
+
+        print("Browser Session ID:", driver.session_id)
+
+        yield driver
+
+    finally:
+
+        if driver is not None:
+
+            print("\n========== CLOSING BROWSER ==========")
+
+            driver.quit()
+
+            logging.info("Browser closed successfully")
+
+
+# ----------------------------------------------------------
+# ADMIN LOGIN FIXTURE
+# ----------------------------------------------------------
 
 @pytest.fixture(scope="session")
 def login_setup(setup):
@@ -73,10 +139,14 @@ def login_setup(setup):
 
     driver.set_page_load_timeout(40)
 
+    admin_url = Read_Config.get_admin_page_url()
+
     try:
-        driver.get(Read_Config.get_admin_page_url())
+
+        driver.get(admin_url)
 
     except TimeoutException:
+
         logging.warning(
             "Page load timed out; checking whether page is usable"
         )
@@ -84,66 +154,128 @@ def login_setup(setup):
     login = Login_Admin_page(driver)
 
     login.wait_for_page_load()
+
     login.accept_cookies()
 
-    login.login(
-        Read_Config.get_username(),
-        Read_Config.get_password()
-    )
+    username = Read_Config.get_username()
+    password = Read_Config.get_password()
+
+    login.login(username, password)
 
     logging.info("Admin login completed")
 
     return driver
-###---
+
+
+# ----------------------------------------------------------
+# PYTEST HTML REPORT METADATA
+# ----------------------------------------------------------
+
 def pytest_configure(config):
 
     config.stash[metadata_key]["Project"] = "TalentCentral+"
-    config.stash[metadata_key]["Tester"] = "QA"
-    config.stash[metadata_key]["Browser"] = "Chrome"
-    config.stash[metadata_key]["Framework"] = "Selenium + Pytest + POM"
-    config.stash[metadata_key]["Report Type"] = "Automation Execution"
 
+    config.stash[metadata_key]["Tester"] = "QA"
+
+    config.stash[metadata_key]["Browser"] = (
+        os.getenv("SELENIUM_BROWSER", "Chrome")
+    )
+
+    config.stash[metadata_key]["Framework"] = (
+        "Selenium + Pytest + POM"
+    )
+
+    config.stash[metadata_key]["Report Type"] = (
+        "Automation Execution"
+    )
+
+
+# ----------------------------------------------------------
+# SCREENSHOT HELPER
+# ----------------------------------------------------------
+
+def safe_filename(name):
+
+    return re.sub(r'[\\/*?:"<>|]', "_", name)
+
+
+def capture_screenshot(driver, test_name, status):
+
+    SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
+
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+
+    screenshot_name = (
+        f"{safe_filename(test_name)}_{status}_{timestamp}.png"
+    )
+
+    screenshot_path = SCREENSHOT_DIR / screenshot_name
+
+    try:
+
+        driver.save_screenshot(str(screenshot_path))
+
+        logging.info(
+            f"Screenshot saved: {screenshot_path}"
+        )
+
+        return screenshot_path
+
+    except Exception as error:
+
+        logging.error(
+            f"Screenshot capture failed: {error}"
+        )
+
+        return None
+
+
+# ----------------------------------------------------------
+# PYTEST TEST EXECUTION HOOK
+# ----------------------------------------------------------
 
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
+
     outcome = yield
+
     report = outcome.get_result()
 
+    # Capture screenshot after test call phase
     if report.when == "call":
 
         driver = item.funcargs.get("login_setup")
 
-        if driver:
-            os.makedirs("Screenshots", exist_ok=True)
+        if driver is None:
+            driver = item.funcargs.get("setup")
+
+        if driver is not None:
 
             status = "PASSED" if report.passed else "FAILED"
 
-            screenshot_name = (
-                f"{item.name}_{status}_"
-                f"{datetime.now().strftime('%Y%m%d_%H%M%S')}.png"
+            screenshot_path = capture_screenshot(
+                driver,
+                item.name,
+                status
             )
 
-            screenshot_path = os.path.abspath(
-                os.path.join("Screenshots", screenshot_name)
-            )
+            if screenshot_path and screenshot_path.exists():
 
-            # Take screenshot
-            driver.save_screenshot(screenshot_path)
+                try:
 
-            # Convert screenshot to Base64
-            with open(screenshot_path, "rb") as image_file:
-                image_data = base64.b64encode(
-                    image_file.read()
-                ).decode("utf-8")
+                    extra = getattr(report, "extras", [])
 
-            # Attach screenshot to HTML report
-            extra = getattr(report, "extras", [])
+                    extra.append(
+                        pytest_html.extras.png(
+                            str(screenshot_path),
+                            name=f"{status} Screenshot"
+                        )
+                    )
 
-            extra.append(
-                pytest_html.extras.png(
-                    image_data,
-                    name=f"{status} Screenshot"
-                )
-            )
+                    report.extras = extra
 
-            report.extras = extra
+                except Exception as error:
+
+                    logging.error(
+                        f"HTML screenshot attachment failed: {error}"
+                    )
