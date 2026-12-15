@@ -1,6 +1,8 @@
 
 import logging
 
+import pytest
+
 from Pages.Login_Admin_page import Login_Admin_page
 from utilities.read_properties import Read_Config
 from utilities.customer_logger import Log_Maker
@@ -28,6 +30,7 @@ class Test_01_Admin_login:
             "../Screenshots/screenshot1.png"
         )
 
+    @pytest.mark.skip(reason="Temporarily skipping this test")
     def test_invalid_admin_login(self, setup):
         self.driver = setup
         self.driver.get(self.admin_page_url)

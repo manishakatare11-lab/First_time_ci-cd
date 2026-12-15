@@ -23,7 +23,7 @@ class Login_Admin_page(BasePage):
         self.do_send_keys("Username", username)
         self.do_send_keys("Password", password)
         self.do_click("Submit")
-        self.driver.save_screenshot("..//Screenshots//login_page1.png")
+
         print("Login method called")
 
     def get_dashboard_text(self):
@@ -33,7 +33,7 @@ class Login_Admin_page(BasePage):
         self.do_send_keys("Username", username)
         self.do_send_keys("Password", invalid_password)
         self.do_click("Submit")
-        self.driver.save_screenshot("..//Screenshots//login_page_failed.png")
+
         print("Login method failed")
 
 
