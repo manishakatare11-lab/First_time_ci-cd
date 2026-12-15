@@ -86,3 +86,10 @@
 26/10/23 22:13:00:INFO:Invalid login credentials verified
 26/10/24 21:53:24:INFO:Logged in Successfully
 26/10/24 21:53:50:INFO:Invalid login credentials verified
+2026-12-15 15:33:18,905:INFO:Logged in Successfully
+2026-12-15 15:33:19,031:INFO:Screenshot saved: C:\Users\Manisha.Katare\PycharmProjects\LearnProject\Test_cases\Reports\Screenshots\test_valid_admin_login_PASSED_20261215_153318.png
+2026-12-15 15:33:19,056:INFO:Interview dropdown is already open
+2026-12-15 15:33:19,069:INFO:Interview dropdown is already open
+2026-12-15 15:33:24,351:INFO:Configure and Schedule opened successfully
+2026-12-15 15:33:29,421:INFO:Screenshot saved: C:\Users\Manisha.Katare\PycharmProjects\LearnProject\Test_cases\Reports\Screenshots\test_click_interview_page_PASSED_20261215_153329.png
+2026-12-15 15:33:31,730:INFO:Browser closed successfully

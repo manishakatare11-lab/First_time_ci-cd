@@ -14,7 +14,7 @@ class Test_01_Admin_login:
         self.admin_page_url = Read_Config.get_admin_page_url()
         self.username = Read_Config.get_username()
         self.password = Read_Config.get_password()
-        self.invalid_password = Read_Config.get_invalid_login()
+        #self.invalid_password = Read_Config.get_invalid_login()
         self.logger = Log_Maker.log_gen()
 
     def test_valid_admin_login(self, login_setup):
