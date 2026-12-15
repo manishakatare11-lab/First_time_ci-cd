@@ -11,7 +11,7 @@ from base_page.base_page import BasePage
 class Login_Admin_page(BasePage):
 
     def __init__(self, driver):
-        super().__init__(driver, "Locators/Login_Admin_page/login_admin_page.json")
+        super().__init__(driver, "Locators/Login_Admin_page/Login_Admin_page.json")
 
 
 
