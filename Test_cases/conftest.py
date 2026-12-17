@@ -2,6 +2,8 @@
 import os
 import re
 import logging
+import base64
+
 from pathlib import Path
 from datetime import datetime
 
@@ -66,7 +68,6 @@ def setup(browser_type):
 
             options = webdriver.ChromeOptions()
 
-            # GitHub Actions CI configuration
             if os.getenv("GITHUB_ACTIONS") == "true":
 
                 options.add_argument("--headless=new")
@@ -76,7 +77,6 @@ def setup(browser_type):
 
             else:
 
-                # Local PyCharm execution
                 options.add_argument("--start-maximized")
 
             driver = webdriver.Chrome(options=options)
@@ -95,6 +95,7 @@ def setup(browser_type):
             options = webdriver.EdgeOptions()
 
             if os.getenv("GITHUB_ACTIONS") == "true":
+
                 options.add_argument("--headless=new")
                 options.add_argument("--no-sandbox")
                 options.add_argument("--disable-dev-shm-usage")
@@ -203,7 +204,7 @@ def capture_screenshot(driver, test_name, status):
 
     SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
 
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
 
     screenshot_name = (
         f"{safe_filename(test_name)}_{status}_{timestamp}.png"
@@ -213,13 +214,24 @@ def capture_screenshot(driver, test_name, status):
 
     try:
 
-        driver.save_screenshot(str(screenshot_path))
+        # Capture screenshot
+        screenshot_bytes = driver.get_screenshot_as_png()
+
+        # Save original PNG file
+        with open(screenshot_path, "wb") as image_file:
+
+            image_file.write(screenshot_bytes)
 
         logging.info(
             f"Screenshot saved: {screenshot_path}"
         )
 
-        return screenshot_path
+        # Convert screenshot into Base64
+        screenshot_base64 = base64.b64encode(
+            screenshot_bytes
+        ).decode("utf-8")
+
+        return screenshot_base64
 
     except Exception as error:
 
@@ -247,32 +259,42 @@ def pytest_runtest_makereport(item, call):
         driver = item.funcargs.get("login_setup")
 
         if driver is None:
+
             driver = item.funcargs.get("setup")
 
         if driver is not None:
 
             status = "PASSED" if report.passed else "FAILED"
 
-            screenshot_path = capture_screenshot(
+            screenshot_base64 = capture_screenshot(
                 driver,
                 item.name,
                 status
             )
 
-            if screenshot_path and screenshot_path.exists():
+            if screenshot_base64:
 
                 try:
 
-                    extra = getattr(report, "extras", [])
+                    extra = list(
+                        getattr(report, "extras", [])
+                    )
 
+                    # Embed screenshot directly into HTML report
                     extra.append(
-                        pytest_html.extras.png(
-                            str(screenshot_path),
+                        pytest_html.extras.image(
+                            screenshot_base64,
+                            mime_type="image/png",
+                            extension="png",
                             name=f"{status} Screenshot"
                         )
                     )
 
                     report.extras = extra
+
+                    logging.info(
+                        f"{status} screenshot attached to HTML report"
+                    )
 
                 except Exception as error:
 

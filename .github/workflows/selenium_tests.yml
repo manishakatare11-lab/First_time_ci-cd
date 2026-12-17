@@ -4,8 +4,10 @@ name: Selenium Pytest CI
 on:
   push:
     branches: [main]
+
   pull_request:
     branches: [main]
+
   workflow_dispatch:
 
 permissions:
@@ -16,35 +18,69 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+
+      # --------------------------------
+      # CHECKOUT REPOSITORY
+      # --------------------------------
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # --------------------------------
+      # SETUP PYTHON
+      # --------------------------------
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.13'
           cache: 'pip'
+
+      # --------------------------------
+      # SETUP CHROME
+      # --------------------------------
       - name: Setup Chrome
         uses: browser-actions/setup-chrome@v1
 
+      # --------------------------------
+      # INSTALL DEPENDENCIES
+      # --------------------------------
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      # --------------------------------
+      # CREATE REPORT DIRECTORIES
+      # --------------------------------
+      - name: Create Report Directories
+        run: |
+          mkdir -p Reports/HTML
+          mkdir -p Reports/Screenshots
+
+      # --------------------------------
+      # RUN PYTEST
+      # --------------------------------
       - name: Run Pytest
         env:
           ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
           APP_URL: ${{ secrets.APP_URL }}
+
         run: |
-          mkdir -p Reports/HTML
           set +e
-          pytest -v --html=Reports/HTML/pytest_report.html --self-contained-html
+
+          pytest -v \
+            --html=Reports/HTML/pytest_report.html \
+            --self-contained-html
+
           TEST_EXIT_CODE=$?
+
           echo "TEST_EXIT_CODE=$TEST_EXIT_CODE" >> $GITHUB_ENV
+
           exit 0
 
+      # --------------------------------
+      # GENERATE DASHBOARD
+      # --------------------------------
       - name: Generate Dashboard
         if: always()
         run: |
@@ -54,16 +90,41 @@ jobs:
             echo "Pytest HTML report not found."
           fi
 
+      # --------------------------------
+      # VERIFY REPORT FILES
+      # --------------------------------
+      - name: Verify Report Files
+        if: always()
+        run: |
+          echo "========== REPORT FILES =========="
+
+          find Reports -type f
+
+          echo "========== DASHBOARD ASSETS =========="
+
+          if [ -d report_assets ]; then
+            find report_assets -type f
+          fi
+
+      # --------------------------------
+      # UPLOAD HTML REPORTS AND SCREENSHOTS
+      # --------------------------------
       - name: Upload HTML Reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: Selenium-Test-Reports
           path: |
+            Reports/HTML/
+            Reports/Screenshots/
             Reports/
             report_assets/
           if-no-files-found: warn
+          retention-days: 30
 
+      # --------------------------------
+      # CHECK TEST RESULT
+      # --------------------------------
       - name: Check Test Result
         if: always()
         run: |
@@ -71,4 +132,5 @@ jobs:
             echo "Selenium tests failed."
             exit 1
           fi
+
           echo "Selenium tests passed."
